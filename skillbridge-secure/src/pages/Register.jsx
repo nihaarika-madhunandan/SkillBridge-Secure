@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import useAuth from "../hooks/useAuth";
+import useToast from "../hooks/useToast";
+
+export default function Register() {
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState({
+    full_name: "", email: "", password: "", confirmPassword: "",
+    phone: "", college: "", department: "", year: "",
+    skills: "", github: "", linkedin: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const { register } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const validateStep1 = () => {
+    const errs = {};
+    if (!form.full_name.trim()) errs.full_name = "Full name is required";
+    if (!form.email) errs.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = "Invalid email";
+    if (!form.password) errs.password = "Password is required";
+    else if (form.password.length < 8) errs.password = "At least 8 characters";
+    if (form.password !== form.confirmPassword) errs.confirmPassword = "Passwords do not match";
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const validateStep2 = () => {
+    const errs = {};
+    if (form.phone && !/^\+?[\d\s-]{10,15}$/.test(form.phone)) errs.phone = "Invalid phone number";
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
+  };
+
+  const handleNext = () => {
+    if (step === 1 && validateStep1()) setStep(2);
+    else if (step === 2 && validateStep2()) setStep(3);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateStep2()) return;
+    setLoading(true);
+    try {
+      const res = await register(form);
+      if (res.success) {
+        showToast("Registration successful! Please login.", "success");
+        navigate("/login");
+      } else {
+        showToast(res.error || "Registration failed", "error");
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || "Registration failed", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-page">
+      <div className="auth-container">
+        <div className="auth-card glass-card" style={{ maxWidth: "520px" }}>
+          <div className="auth-header">
+            <Link to="/" className="auth-brand">{"\u26E8"} SkillBridge</Link>
+            <h3>Create Account</h3>
+            <p className="text-muted">Step {step} of 3</p>
+          </div>
+
+          <div className="step-indicator mb-4">
+            {[1, 2, 3].map((s) => (
+              <div key={s} className={`step ${s <= step ? "active" : ""}`}>
+                <div className="step-circle">{s}</div>
+                <span className="step-label">
+                  {s === 1 ? "Account" : s === 2 ? "Details" : "Profile"}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate>
+            {step === 1 && (
+              <>
+                <div className="mb-3">
+                  <label className="form-label">Full Name *</label>
+                  <input
+                    type="text" name="full_name"
+                    className={`form-control ${errors.full_name ? "is-invalid" : ""}`}
+                    placeholder="John Doe" value={form.full_name} onChange={handleChange}
+                  />
+                  {errors.full_name && <div className="invalid-feedback">{errors.full_name}</div>}
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Email *</label>
+                  <input
+                    type="email" name="email"
+                    className={`form-control ${errors.email ? "is-invalid" : ""}`}
+                    placeholder="you@example.com" value={form.email} onChange={handleChange}
+                  />
+                  {errors.email && <div className="invalid-feedback">{errors.email}</div>}
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Password *</label>
+                  <input
+                    type="password" name="password"
+                    className={`form-control ${errors.password ? "is-invalid" : ""}`}
+                    placeholder="Min 8 characters" value={form.password} onChange={handleChange}
+                  />
+                  {errors.password && <div className="invalid-feedback">{errors.password}</div>}
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Confirm Password *</label>
+                  <input
+                    type="password" name="confirmPassword"
+                    className={`form-control ${errors.confirmPassword ? "is-invalid" : ""}`}
+                    placeholder="Re-enter password" value={form.confirmPassword} onChange={handleChange}
+                  />
+                  {errors.confirmPassword && <div className="invalid-feedback">{errors.confirmPassword}</div>}
+                </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <div className="mb-3">
+                  <label className="form-label">Phone Number</label>
+                  <input
+                    type="tel" name="phone"
+                    className={`form-control ${errors.phone ? "is-invalid" : ""}`}
+                    placeholder="+91 9876543210" value={form.phone} onChange={handleChange}
+                  />
+                  {errors.phone && <div className="invalid-feedback">{errors.phone}</div>}
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">College / University</label>
+                  <input type="text" name="college" className="form-control" placeholder="Your college" value={form.college} onChange={handleChange} />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Department</label>
+                  <input type="text" name="department" className="form-control" placeholder="Computer Science" value={form.department} onChange={handleChange} />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Year</label>
+                  <select name="year" className="form-select" value={form.year} onChange={handleChange}>
+                    <option value="">Select Year</option>
+                    <option value="1">1st Year</option>
+                    <option value="2">2nd Year</option>
+                    <option value="3">3rd Year</option>
+                    <option value="4">4th Year</option>
+                    <option value="graduated">Graduated</option>
+                  </select>
+                </div>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div className="mb-3">
+                  <label className="form-label">Skills</label>
+                  <input type="text" name="skills" className="form-control" placeholder="React, Python, Cybersecurity" value={form.skills} onChange={handleChange} />
+                  <small className="text-muted">Comma-separated</small>
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">GitHub Profile</label>
+                  <input type="url" name="github" className="form-control" placeholder="https://github.com/username" value={form.github} onChange={handleChange} />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">LinkedIn Profile</label>
+                  <input type="url" name="linkedin" className="form-control" placeholder="https://linkedin.com/in/username" value={form.linkedin} onChange={handleChange} />
+                </div>
+              </>
+            )}
+
+            <div className="d-flex gap-2 mt-4">
+              {step > 1 && (
+                <button type="button" className="btn btn-outline-secondary flex-fill" onClick={() => setStep(step - 1)}>
+                  Back
+                </button>
+              )}
+              {step < 3 ? (
+                <button type="button" className="btn btn-primary-gradient flex-fill" onClick={handleNext}>
+                  Next
+                </button>
+              ) : (
+                <button type="submit" className="btn btn-primary-gradient flex-fill" disabled={loading}>
+                  {loading ? (
+                    <><span className="spinner-border spinner-border-sm me-2" /> Creating...</>
+                  ) : "Create Account"}
+                </button>
+              )}
+            </div>
+          </form>
+          <div className="auth-footer mt-3">
+            Already have an account? <Link to="/login">Sign in</Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
