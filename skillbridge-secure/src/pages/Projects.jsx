@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import projectService from "../services/projectService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
@@ -24,9 +24,7 @@ export default function Projects() {
   const [form, setForm] = useState({ title: "", description: "", technologies: "", github_link: "", live_demo: "", status: "planned" });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { fetchProjects(); }, [search, statusFilter, page]);
-
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     setLoading(true);
     try {
       const res = await projectService.getAll({ search, status: statusFilter, page, limit: 10 });
@@ -36,7 +34,9 @@ export default function Projects() {
       }
     } catch { showToast("Failed to load projects", "error"); }
     finally { setLoading(false); }
-  };
+  }, [search, statusFilter, page, showToast]);
+
+  useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
   const openCreate = () => { setForm({ title: "", description: "", technologies: "", github_link: "", live_demo: "", status: "planned" }); setEditItem(null); setShowModal(true); };
   const openEdit = (p) => { setForm({ title: p.title, description: p.description, technologies: p.technologies || "", github_link: p.github_link || "", live_demo: p.live_demo || "", status: p.status }); setEditItem(p); setShowModal(true); };

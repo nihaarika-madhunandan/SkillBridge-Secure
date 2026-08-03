@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import internshipService from "../services/internshipService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
@@ -24,16 +24,16 @@ export default function Internships() {
   const [form, setForm] = useState({ company: "", role: "", description: "", technologies: "", start_date: "", end_date: "", status: "applied" });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { fetchData(); }, [search, statusFilter, page]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await internshipService.getAll({ search, status: statusFilter, page, limit: 10 });
       if (res.data.success) { setItems(res.data.data || []); setTotal(res.data.total || 0); }
     } catch { showToast("Failed to load internships", "error"); }
     finally { setLoading(false); }
-  };
+  }, [search, statusFilter, page, showToast]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const openCreate = () => { setForm({ company: "", role: "", description: "", technologies: "", start_date: "", end_date: "", status: "applied" }); setEditItem(null); setShowModal(true); };
   const openEdit = (item) => { setForm({ company: item.company, role: item.role, description: item.description || "", technologies: item.technologies || "", start_date: item.start_date?.substring(0, 10) || "", end_date: item.end_date?.substring(0, 10) || "", status: item.status }); setEditItem(item); setShowModal(true); };

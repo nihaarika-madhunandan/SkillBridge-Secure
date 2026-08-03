@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import useAuth from "../hooks/useAuth";
 import useToast from "../hooks/useToast";
 import profileService from "../services/profileService";
@@ -16,9 +16,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
 
-  useEffect(() => { loadProfile(); }, []);
-
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     try {
       const res = await profileService.getProfile();
       if (res.data.success) {
@@ -31,7 +29,9 @@ export default function Profile() {
       }
     } catch { showToast("Failed to load profile", "error"); }
     finally { setLoading(false); }
-  };
+  }, [showToast]);
+
+  useEffect(() => { loadProfile(); }, [loadProfile]);
 
   const handleProfileUpdate = async (e) => {
     e.preventDefault();

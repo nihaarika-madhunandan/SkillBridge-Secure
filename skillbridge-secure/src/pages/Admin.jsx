@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import useAuth from "../hooks/useAuth";
 import useToast from "../hooks/useToast";
 import adminService from "../services/adminService";
@@ -21,49 +21,49 @@ export default function Admin() {
   const [showDelete, setShowDelete] = useState(false);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    if (tab === "dashboard") fetchAnalytics();
-    else if (tab === "users") fetchUsers();
-    else if (tab === "certificates") fetchCerts();
-    else if (tab === "reports") fetchReports();
-  }, [tab, page]);
-
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminService.getAnalytics();
       if (res.data.success) setAnalytics(res.data.data);
     } catch { showToast("Failed", "error"); }
     finally { setLoading(false); }
-  };
+  }, [showToast]);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminService.getUsers({ page, limit: 10 });
       if (res.data.success) { setUsers(res.data.data || []); }
     } catch { showToast("Failed", "error"); }
     finally { setLoading(false); }
-  };
+  }, [page, showToast]);
 
-  const fetchCerts = async () => {
+  const fetchCerts = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminService.getCertificates({ page, limit: 10 });
       if (res.data.success) { setCerts(res.data.data || []); }
     } catch { showToast("Failed", "error"); }
     finally { setLoading(false); }
-  };
+  }, [page, showToast]);
 
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminService.getCyberLabReports();
       if (res.data.success) setReports(res.data.data || []);
     } catch { showToast("Failed", "error"); }
     finally { setLoading(false); }
-  };
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    if (tab === "dashboard") fetchAnalytics();
+    else if (tab === "users") fetchUsers();
+    else if (tab === "certificates") fetchCerts();
+    else if (tab === "reports") fetchReports();
+  }, [tab, isAdmin, fetchAnalytics, fetchUsers, fetchCerts, fetchReports]);
 
   const handleDeleteUser = async () => {
     try { await adminService.deleteUser(deleteId); showToast("User deleted", "success"); fetchUsers(); }

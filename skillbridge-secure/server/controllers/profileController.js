@@ -1,6 +1,4 @@
 import { query, getOne } from '../config/db.js';
-import fs from 'fs';
-import path from 'path';
 
 export const getProfile = async (req, res) => {
   try {

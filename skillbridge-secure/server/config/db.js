@@ -17,7 +17,7 @@ const pool = mysql.createPool({
     namedPlaceholders: true
 });
 
-pool.on('connection', (connection) => {
+pool.on('connection', (_connection) => {
     console.log('New MySQL connection established');
 });
 

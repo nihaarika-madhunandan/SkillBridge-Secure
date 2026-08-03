@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import certificateService from "../services/certificateService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
@@ -25,16 +25,16 @@ export default function Certificates() {
   const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { fetchData(); }, [search, statusFilter, page]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await certificateService.getAll({ search, status: statusFilter, page, limit: 10 });
       if (res.data.success) { setItems(res.data.data || []); setTotal(res.data.total || 0); }
     } catch { showToast("Failed to load certificates", "error"); }
     finally { setLoading(false); }
-  };
+  }, [search, statusFilter, page, showToast]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const openCreate = () => { setForm({ cert_name: "", organization: "", issue_date: "", expiry_date: "" }); setFile(null); setEditItem(null); setShowModal(true); };
   const openEdit = (item) => { setForm({ cert_name: item.cert_name, organization: item.organization, issue_date: item.issue_date?.substring(0, 10) || "", expiry_date: item.expiry_date?.substring(0, 10) || "" }); setEditItem(item); setShowModal(true); };

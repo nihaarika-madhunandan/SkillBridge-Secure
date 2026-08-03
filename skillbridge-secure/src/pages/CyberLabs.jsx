@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import cyberLabService from "../services/cyberLabService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
@@ -6,7 +6,6 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import EmptyState from "../components/common/EmptyState";
 import ConfirmModal from "../components/common/ConfirmModal";
 import PaginationComp from "../components/common/Pagination";
-import { formatDate } from "../utils/formatters";
 import { CYBER_PLATFORMS, DIFFICULTY_LEVELS, STATUS_COLORS } from "../utils/constants";
 
 export default function CyberLabs() {
@@ -25,16 +24,16 @@ export default function CyberLabs() {
   const [form, setForm] = useState({ platform: "tryhackme", lab_name: "", difficulty: "easy", score: 0, total_tasks: 0, completed_tasks: 0, url: "", status: "in-progress" });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { fetchData(); }, [search, platformFilter, diffFilter, page]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await cyberLabService.getAll({ search, platform: platformFilter, difficulty: diffFilter, page, limit: 10 });
       if (res.data.success) { setItems(res.data.data || []); setTotal(res.data.total || 0); }
     } catch { showToast("Failed to load labs", "error"); }
     finally { setLoading(false); }
-  };
+  }, [search, platformFilter, diffFilter, page, showToast]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const openCreate = () => { setForm({ platform: "tryhackme", lab_name: "", difficulty: "easy", score: 0, total_tasks: 0, completed_tasks: 0, url: "", status: "in-progress" }); setEditItem(null); setShowModal(true); };
   const openEdit = (item) => { setForm({ platform: item.platform, lab_name: item.lab_name, difficulty: item.difficulty, score: item.score || 0, total_tasks: item.total_tasks || 0, completed_tasks: item.completed_tasks || 0, url: item.url || "", status: item.status }); setEditItem(item); setShowModal(true); };

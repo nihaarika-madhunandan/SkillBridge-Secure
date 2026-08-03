@@ -46,7 +46,6 @@ export const STATUS_COLORS = {
   "in-progress": "warning",
   pending: "warning",
   approved: "success",
-  rejected: "danger",
   easy: "success",
   medium: "warning",
   hard: "danger",
