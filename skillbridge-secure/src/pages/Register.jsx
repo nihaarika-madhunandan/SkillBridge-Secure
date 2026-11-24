@@ -48,18 +48,32 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateStep2()) return;
+    if (step < 3) {
+      handleNext();
+      return;
+    }
+    if (!validateStep1()) {
+      setStep(1);
+      showToast("Please fill in required account fields in Step 1", "error");
+      return;
+    }
+    if (!validateStep2()) {
+      setStep(2);
+      showToast("Please check details in Step 2", "error");
+      return;
+    }
     setLoading(true);
     try {
       const res = await register(form);
-      if (res.success) {
+      if (res?.success) {
         showToast("Registration successful! Please login.", "success");
         navigate("/login");
       } else {
-        showToast(res.error || "Registration failed", "error");
+        showToast(res?.error || "Registration failed", "error");
       }
     } catch (err) {
-      showToast(err.response?.data?.error || "Registration failed", "error");
+      const errorMsg = err.response?.data?.error || err.message || "Registration failed";
+      showToast(errorMsg, "error");
     } finally {
       setLoading(false);
     }

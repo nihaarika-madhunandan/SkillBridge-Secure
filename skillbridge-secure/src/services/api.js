@@ -19,6 +19,15 @@ api.interceptors.response.use(
       if (window.location.pathname !== "/login") {
         window.location.href = "/login";
       }
+    } else if (!err.response) {
+      err.response = {
+        status: 503,
+        data: { success: false, error: "Backend server is unreachable. Please ensure the server is running." }
+      };
+    } else if (err.response.status === 502 || err.response.status === 503) {
+      err.response.data = (err.response.data && typeof err.response.data === "object" && err.response.data.error)
+        ? err.response.data
+        : { success: false, error: "Backend server is starting or returned 502 Bad Gateway. Please try again." };
     }
     return Promise.reject(err);
   }
