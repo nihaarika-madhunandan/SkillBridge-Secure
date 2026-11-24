@@ -8,7 +8,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const { login } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const navigate = useNavigate();
 
   const validate = () => {
@@ -32,7 +32,13 @@ export default function Login() {
     setLoading(true);
     try {
       await login(form.email, form.password);
-      showToast("Login successful!", "success");
+      showSweetToast("welcome", {
+        triggerKey: "login-welcome",
+        cooldownMs: 5000,
+        respectGlobalCooldown: false,
+        prefix: "Signed in!",
+        title: "Welcome Back",
+      });
       navigate("/dashboard");
     } catch (err) {
       showToast(err.response?.data?.error || err.message || "Login failed", "error");

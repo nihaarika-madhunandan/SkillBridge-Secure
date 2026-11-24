@@ -81,21 +81,26 @@ export default function Register() {
 
   return (
     <div className="auth-page">
-      <div className="auth-container">
-        <div className="auth-card glass-card" style={{ maxWidth: "520px" }}>
-          <div className="auth-header">
+      <div className="auth-container auth-container-wide">
+        <div className="auth-card glass-card">
+          <div className="auth-header text-center">
             <Link to="/" className="auth-brand">{"\u26E8"} SkillBridge</Link>
             <h3>Create Account</h3>
-            <p className="text-muted">Step {step} of 3</p>
+            <p className="text-muted mb-0">Step {step} of 3</p>
           </div>
 
-          <div className="step-indicator mb-4">
-            {[1, 2, 3].map((s) => (
-              <div key={s} className={`step ${s <= step ? "active" : ""}`}>
-                <div className="step-circle">{s}</div>
-                <span className="step-label">
-                  {s === 1 ? "Account" : s === 2 ? "Details" : "Profile"}
-                </span>
+          <div className="step-indicator mb-4" aria-label="Registration steps">
+            {[
+              { num: 1, label: "Account" },
+              { num: 2, label: "Details" },
+              { num: 3, label: "Profile" },
+            ].map(({ num, label }) => (
+              <div
+                key={num}
+                className={`step ${num === step ? "active" : ""} ${num < step ? "completed" : ""}`}
+              >
+                <div className="step-circle">{num < step ? "\u2713" : num}</div>
+                <span className="step-label">{label}</span>
               </div>
             ))}
           </div>
@@ -212,7 +217,7 @@ export default function Register() {
               )}
             </div>
           </form>
-          <div className="auth-footer mt-3">
+          <div className="auth-footer text-center mt-3">
             Already have an account? <Link to="/login">Sign in</Link>
           </div>
         </div>

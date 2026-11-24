@@ -1,4 +1,5 @@
 import { query, getOne } from '../config/db.js';
+import { processDueReminders } from '../services/reminderScheduler.js';
 
 export const getStats = async (req, res) => {
   try {
@@ -36,10 +37,12 @@ export const getRecentActivity = async (req, res) => {
 
 export const getNotifications = async (req, res) => {
   try {
-    const [notifications] = await query(
-      'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20',
-      [req.user.id]
-    );
+    await processDueReminders(req.user.id);
+    const unreadOnly = req.query.unread === 'true';
+    const sql = unreadOnly
+      ? 'SELECT * FROM notifications WHERE user_id = ? AND is_read = FALSE ORDER BY created_at DESC LIMIT 20'
+      : 'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20';
+    const [notifications] = await query(sql, [req.user.id]);
     res.json({ success: true, data: notifications });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });

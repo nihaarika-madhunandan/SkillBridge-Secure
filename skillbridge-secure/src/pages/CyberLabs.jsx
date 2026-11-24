@@ -9,7 +9,7 @@ import PaginationComp from "../components/common/Pagination";
 import { CYBER_PLATFORMS, DIFFICULTY_LEVELS, STATUS_COLORS } from "../utils/constants";
 
 export default function CyberLabs() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -43,8 +43,29 @@ export default function CyberLabs() {
     if (!form.lab_name.trim()) return showToast("Lab name is required", "error");
     setSubmitting(true);
     try {
-      if (editItem) { await cyberLabService.update(editItem.id, form); showToast("Updated", "success"); }
-      else { await cyberLabService.create(form); showToast("Created", "success"); }
+      if (editItem) {
+        await cyberLabService.update(editItem.id, form);
+        if (editItem.status !== "completed" && form.status === "completed") {
+          const shown = showSweetToast("cybersecurity", {
+            triggerKey: "cyberlab-milestone",
+            cooldownMs: 30000,
+            prefix: "Lab completed!",
+            title: "Security Skill Up",
+          });
+          if (!shown) showToast("Updated", "success");
+        } else {
+          showToast("Updated", "success");
+        }
+      } else {
+        await cyberLabService.create(form);
+        const shown = showSweetToast("cybersecurity", {
+          triggerKey: "cyberlab-create",
+          cooldownMs: 45000,
+          prefix: "Lab logged!",
+          title: "Cyber Practice",
+        });
+        if (!shown) showToast("Created", "success");
+      }
       setShowModal(false); fetchData();
     } catch (err) { showToast(err.response?.data?.error || "Failed", "error"); }
     finally { setSubmitting(false); }

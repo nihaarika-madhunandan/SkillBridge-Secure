@@ -10,7 +10,7 @@ import { formatDate } from "../utils/formatters";
 import { INTERNSHIP_STATUSES, STATUS_COLORS } from "../utils/constants";
 
 export default function Internships() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -43,8 +43,29 @@ export default function Internships() {
     if (!form.company.trim() || !form.role.trim()) return showToast("Company and Role are required", "error");
     setSubmitting(true);
     try {
-      if (editItem) { await internshipService.update(editItem.id, form); showToast("Updated", "success"); }
-      else { await internshipService.create(form); showToast("Created", "success"); }
+      if (editItem) {
+        await internshipService.update(editItem.id, form);
+        if (editItem.status !== "completed" && form.status === "completed") {
+          const shown = showSweetToast("motivational", {
+            triggerKey: "internship-milestone",
+            cooldownMs: 30000,
+            prefix: "Internship completed!",
+            title: "Career Milestone",
+          });
+          if (!shown) showToast("Updated", "success");
+        } else {
+          showToast("Updated", "success");
+        }
+      } else {
+        await internshipService.create(form);
+        const shown = showSweetToast("motivational", {
+          triggerKey: "internship-create",
+          cooldownMs: 45000,
+          prefix: "Internship logged!",
+          title: "Keep Going",
+        });
+        if (!shown) showToast("Created", "success");
+      }
       setShowModal(false); fetchData();
     } catch (err) { showToast(err.response?.data?.error || "Failed", "error"); }
     finally { setSubmitting(false); }

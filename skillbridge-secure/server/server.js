@@ -8,6 +8,8 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { testConnection } from './config/db.js';
+import { ensureSchema } from './config/initSchema.js';
+import { startReminderScheduler } from './services/reminderScheduler.js';
 import errorHandler from './middleware/errorHandler.js';
 
 import authRoutes from './routes/auth.js';
@@ -20,6 +22,8 @@ import dashboardRoutes from './routes/dashboard.js';
 import adminRoutes from './routes/admin.js';
 import passwordRoutes from './routes/password.js';
 import urlRoutes from './routes/url.js';
+import timetableRoutes from './routes/timetable.js';
+import reminderRoutes from './routes/reminders.js';
 
 dotenv.config();
 
@@ -42,7 +46,7 @@ app.use(cors({
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 500,
   message: { success: false, error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false
@@ -71,6 +75,8 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/password', passwordRoutes);
 app.use('/api/url', urlRoutes);
+app.use('/api/timetable', timetableRoutes);
+app.use('/api/reminders', reminderRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, error: 'Route not found' });
@@ -86,6 +92,8 @@ const startServer = async () => {
     console.error('Failed to connect to database. Exiting...');
     process.exit(1);
   }
+  await ensureSchema();
+  startReminderScheduler(30000);
   app.listen(PORT, () => {
     console.log(`SkillBridge Secure server running on port ${PORT}`);
   });

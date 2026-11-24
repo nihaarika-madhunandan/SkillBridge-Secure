@@ -9,7 +9,7 @@ const STATUS_CONFIG = {
 };
 
 export default function URLChecker() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [url, setUrl] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -19,7 +19,17 @@ export default function URLChecker() {
     setLoading(true);
     try {
       const res = await urlService.analyze(url);
-      if (res.data.success) setResult(res.data.data);
+      if (res.data.success) {
+        setResult(res.data.data);
+        if (res.data.data?.status === "safe") {
+          showSweetToast("cybersecurity", {
+            triggerKey: "url-safe",
+            cooldownMs: 90000,
+            prefix: "Verified URL!",
+            title: "Safe Browsing",
+          });
+        }
+      }
     } catch { showToast("Analysis failed", "error"); }
     finally { setLoading(false); }
   };

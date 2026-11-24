@@ -10,7 +10,7 @@ import { formatDate } from "../utils/formatters";
 import { PROJECT_STATUSES, STATUS_COLORS } from "../utils/constants";
 
 export default function Projects() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -48,10 +48,26 @@ export default function Projects() {
     try {
       if (editItem) {
         await projectService.update(editItem.id, form);
-        showToast("Project updated", "success");
+        if (editItem.status !== "completed" && form.status === "completed") {
+          const shown = showSweetToast("motivational", {
+            triggerKey: "project-milestone",
+            cooldownMs: 30000,
+            prefix: "Project completed!",
+            title: "Milestone Achieved",
+          });
+          if (!shown) showToast("Project updated", "success");
+        } else {
+          showToast("Project updated", "success");
+        }
       } else {
         await projectService.create(form);
-        showToast("Project created", "success");
+        const shown = showSweetToast("motivational", {
+          triggerKey: "project-create",
+          cooldownMs: 45000,
+          prefix: "Project added!",
+          title: "Portfolio Growing",
+        });
+        if (!shown) showToast("Project created", "success");
       }
       setShowModal(false);
       fetchProjects();

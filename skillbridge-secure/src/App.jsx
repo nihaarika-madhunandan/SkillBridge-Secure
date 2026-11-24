@@ -17,6 +17,8 @@ import PasswordChecker from "./pages/PasswordChecker";
 import URLChecker from "./pages/URLChecker";
 import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
+import Timetable from "./pages/Timetable";
+import Reminders from "./pages/Reminders";
 import LoadingSpinner from "./components/common/LoadingSpinner";
 
 function ProtectedRoute({ children }) {
@@ -46,6 +48,8 @@ function AppRoutes() {
         <Route path="/cyberlabs" element={<CyberLabs />} />
         <Route path="/password-checker" element={<PasswordChecker />} />
         <Route path="/url-checker" element={<URLChecker />} />
+        <Route path="/timetable" element={<Timetable />} />
+        <Route path="/reminders" element={<Reminders />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<Admin />} />
       </Route>

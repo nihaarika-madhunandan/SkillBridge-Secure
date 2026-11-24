@@ -126,7 +126,17 @@ export default function Profile() {
                 <form onSubmit={handleProfileUpdate}>
                   <div className="row g-3">
                     <div className="col-md-6"><label className="form-label">Full Name</label><input className="form-control" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-                    <div className="col-md-6"><label className="form-label">Email</label><input type="email" className="form-control" value={form.email} disabled /></div>
+                    <div className="col-md-6">
+                      <label className="form-label">Email</label>
+                      <input
+                        type="email"
+                        className="form-control profile-readonly-input"
+                        value={form.email}
+                        readOnly
+                        aria-readonly="true"
+                        title="Email address cannot be changed"
+                      />
+                    </div>
                     <div className="col-md-6"><label className="form-label">Phone</label><input className="form-control" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                     <div className="col-md-6"><label className="form-label">College</label><input className="form-control" value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value })} /></div>
                     <div className="col-md-6"><label className="form-label">Department</label><input className="form-control" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></div>

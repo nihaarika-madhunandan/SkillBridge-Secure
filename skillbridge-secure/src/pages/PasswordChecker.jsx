@@ -10,7 +10,7 @@ const STRENGTH_CONFIG = {
 };
 
 export default function PasswordChecker() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [result, setResult] = useState(null);
@@ -21,7 +21,17 @@ export default function PasswordChecker() {
     setLoading(true);
     try {
       const res = await passwordService.analyze(password);
-      if (res.data.success) setResult(res.data.data);
+      if (res.data.success) {
+        setResult(res.data.data);
+        if (["strong", "very-strong"].includes(res.data.data?.strength)) {
+          showSweetToast("cybersecurity", {
+            triggerKey: "password-strong",
+            cooldownMs: 90000,
+            prefix: "Strong password!",
+            title: "Cyber Hygiene",
+          });
+        }
+      }
     } catch { showToast("Analysis failed", "error"); }
     finally { setLoading(false); }
   };

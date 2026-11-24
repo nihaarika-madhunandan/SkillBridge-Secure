@@ -10,7 +10,7 @@ import { formatDate } from "../utils/formatters";
 import { CERT_STATUSES, STATUS_COLORS } from "../utils/constants";
 
 export default function Certificates() {
-  const { showToast } = useToast();
+  const { showToast, showSweetToast } = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -50,7 +50,13 @@ export default function Certificates() {
         Object.entries(form).forEach(([k, v]) => { if (v) fd.append(k, v); });
         if (file) fd.append("file", file);
         await certificateService.create(fd);
-        showToast("Created", "success");
+        const shown = showSweetToast("motivational", {
+          triggerKey: "certificate-create",
+          cooldownMs: 45000,
+          prefix: "Certificate uploaded!",
+          title: "Achievement Added",
+        });
+        if (!shown) showToast("Created", "success");
       }
       setShowModal(false); fetchData();
     } catch (err) { showToast(err.response?.data?.error || "Failed", "error"); }
