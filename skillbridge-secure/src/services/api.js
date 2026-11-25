@@ -3,20 +3,57 @@ import axios from "axios";
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+let csrfToken = null;
+let csrfPromise = null;
+
+const SAFE_METHODS = new Set(["get", "head", "options"]);
+
+export const setCsrfToken = (token) => {
+  csrfToken = token || null;
+};
+
+export const clearCsrfToken = () => {
+  csrfToken = null;
+};
+
+export const ensureCsrfToken = async () => {
+  if (csrfToken) return csrfToken;
+  if (!csrfPromise) {
+    csrfPromise = api
+      .get("/auth/csrf")
+      .then((res) => {
+        csrfToken = res.data?.data?.csrfToken || null;
+        return csrfToken;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+};
+
+api.interceptors.request.use(async (config) => {
+  config.withCredentials = true;
+  if (!SAFE_METHODS.has(String(config.method || "get").toLowerCase())) {
+    const token = await ensureCsrfToken();
+    if (token) config.headers["X-CSRF-Token"] = token;
+  }
   return config;
 });
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    const token = res.data?.csrfToken || res.data?.data?.csrfToken;
+    if (token) setCsrfToken(token);
+    return res;
+  },
   (err) => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem("token");
-      if (window.location.pathname !== "/login") {
+    if (err.response?.status === 401 && !err.config?.skipAuthRedirect) {
+      window.dispatchEvent(new Event("sb:auth-expired"));
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
         window.location.href = "/login";
       }
     } else if (!err.response) {

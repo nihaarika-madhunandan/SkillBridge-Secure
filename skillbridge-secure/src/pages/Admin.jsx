@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import useAuth from "../hooks/useAuth";
 import useToast from "../hooks/useToast";
 import adminService from "../services/adminService";
+import { fetchUploadBlobUrl } from "../services/fileService";
 import StatCard from "../components/common/StatCard";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import ConfirmModal from "../components/common/ConfirmModal";
@@ -20,6 +21,7 @@ export default function Admin() {
   const [deleteId, setDeleteId] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
   const [page, setPage] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
@@ -34,7 +36,10 @@ export default function Admin() {
     setLoading(true);
     try {
       const res = await adminService.getUsers({ page, limit: 10 });
-      if (res.data.success) { setUsers(res.data.data || []); }
+      if (res.data.success) {
+        setUsers(res.data.data || []);
+        setTotalUsers(res.data.total || 0);
+      }
     } catch { showToast("Failed", "error"); }
     finally { setLoading(false); }
   }, [page, showToast]);
@@ -74,6 +79,15 @@ export default function Admin() {
   const handleCertAction = async (id, status) => {
     try { await adminService.approveCertificate(id, status); showToast(`Certificate ${status}`, "success"); fetchCerts(); }
     catch { showToast("Failed", "error"); }
+  };
+
+  const handleViewCertificate = async (path) => {
+    try {
+      const url = await fetchUploadBlobUrl(path);
+      if (!url) return;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch { showToast("Failed to open certificate", "error"); }
   };
 
   if (!isAdmin) return <div className="text-center py-5"><h3>Access Denied</h3><p className="text-muted">Admin access required</p></div>;
@@ -146,7 +160,7 @@ export default function Admin() {
                   </tbody>
                 </table>
               </div>
-              <PaginationComp currentPage={page} totalPages={5} onPageChange={setPage} />
+              <PaginationComp currentPage={page} totalPages={Math.ceil(totalUsers / 10) || 1} onPageChange={setPage} />
             </div>
           )}
 
@@ -161,6 +175,7 @@ export default function Admin() {
                         <td>{c.cert_name}</td><td>{c.organization}</td>
                         <td><span className={`badge bg-${c.status === "approved" ? "success" : c.status === "rejected" ? "danger" : "warning"}`}>{c.status}</span></td>
                         <td>
+                          {c.file_path && <button className="btn btn-sm btn-outline-primary me-1" onClick={() => handleViewCertificate(c.file_path)}>View</button>}
                           {c.status === "pending" && (
                             <>
                               <button className="btn btn-sm btn-success me-1" onClick={() => handleCertAction(c.id, "approved")}>Approve</button>

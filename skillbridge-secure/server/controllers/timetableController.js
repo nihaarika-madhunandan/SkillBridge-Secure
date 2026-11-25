@@ -37,8 +37,8 @@ export const getAll = async (req, res) => {
 
     const [entries] = await query(sql, params);
     res.json({ success: true, data: entries });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -50,8 +50,8 @@ export const getById = async (req, res) => {
     );
     if (!entry) return res.status(404).json({ success: false, error: 'Timetable activity not found' });
     res.json({ success: true, data: entry });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -105,8 +105,8 @@ export const create = async (req, res) => {
 
     const entry = await getOne('SELECT * FROM timetable_entries WHERE id = ?', [result.insertId]);
     res.status(201).json({ success: true, data: entry });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -157,8 +157,8 @@ export const update = async (req, res) => {
 
     const updated = await getOne('SELECT * FROM timetable_entries WHERE id = ?', [req.params.id]);
     res.json({ success: true, data: updated });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -174,7 +174,7 @@ export const remove = async (req, res) => {
 
     await query('DELETE FROM timetable_entries WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     res.json({ success: true, message: 'Timetable activity deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

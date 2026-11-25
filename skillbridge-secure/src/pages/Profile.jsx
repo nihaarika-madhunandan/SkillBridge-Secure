@@ -1,15 +1,19 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
 import useToast from "../hooks/useToast";
 import profileService from "../services/profileService";
+import { fetchUploadBlobUrl } from "../services/fileService";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 
 export default function Profile() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, logout } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     full_name: "", email: "", phone: "", college: "", department: "",
     year: "", skills: "", github: "", linkedin: "",
+    profile_photo_public: false, profile_photo: "", resume_path: "",
   });
   const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [loading, setLoading] = useState(true);
@@ -25,6 +29,8 @@ export default function Profile() {
           full_name: d.full_name || "", email: d.email || "", phone: d.phone || "",
           college: d.college || "", department: d.department || "", year: d.year || "",
           skills: d.skills || "", github: d.github || "", linkedin: d.linkedin || "",
+          profile_photo_public: Boolean(d.profile_photo_public),
+          profile_photo: d.profile_photo || "", resume_path: d.resume_path || "",
         });
       }
     } catch { showToast("Failed to load profile", "error"); }
@@ -68,14 +74,27 @@ export default function Profile() {
     } catch (err) { showToast(err.response?.data?.error || "Failed", "error"); }
   };
 
+  const handleViewFile = async (path, label) => {
+    try {
+      const url = await fetchUploadBlobUrl(path);
+      if (!url) return;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch { showToast(`Failed to open ${label}`, "error"); }
+  };
+
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (pwForm.newPassword !== pwForm.confirmPassword) return showToast("Passwords don't match", "error");
     if (pwForm.newPassword.length < 8) return showToast("Password must be at least 8 characters", "error");
     try {
-      await profileService.changePassword({ currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
+      const res = await profileService.changePassword({ currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword });
       showToast("Password changed", "success");
       setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      if (res.data?.sessionInvalidated) {
+        await logout();
+        navigate("/login");
+      }
     } catch (err) { showToast(err.response?.data?.error || "Failed", "error"); }
   };
 
@@ -102,6 +121,9 @@ export default function Profile() {
                 {"\uD83D\uDCC4"} Upload Resume
                 <input type="file" accept=".pdf,.doc,.docx" className="d-none" onChange={handleResumeUpload} />
               </label>
+              {form.profile_photo && <button type="button" className="btn btn-link btn-sm w-100 mt-2" onClick={() => handleViewFile(form.profile_photo, "photo")}>View photo</button>}
+              {form.resume_path && <button type="button" className="btn btn-link btn-sm w-100" onClick={() => handleViewFile(form.resume_path, "resume")}>View resume</button>}
+              <small className="text-muted d-block mt-2">Photos and resumes are private by default.</small>
             </div>
             {user?.github && <a href={user.github} target="_blank" rel="noopener noreferrer" className="btn btn-outline-dark btn-sm mt-2 w-100">GitHub</a>}
             {user?.linkedin && <a href={user.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-outline-primary btn-sm mt-2 w-100">LinkedIn</a>}
@@ -144,6 +166,13 @@ export default function Profile() {
                     <div className="col-12"><label className="form-label">Skills</label><input className="form-control" placeholder="React, Python, etc." value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} /></div>
                     <div className="col-md-6"><label className="form-label">GitHub</label><input className="form-control" value={form.github} onChange={(e) => setForm({ ...form, github: e.target.value })} /></div>
                     <div className="col-md-6"><label className="form-label">LinkedIn</label><input className="form-control" value={form.linkedin} onChange={(e) => setForm({ ...form, linkedin: e.target.value })} /></div>
+                    <div className="col-12">
+                      <div className="form-check">
+                        <input id="profilePhotoPublic" className="form-check-input" type="checkbox" checked={form.profile_photo_public} onChange={(e) => setForm({ ...form, profile_photo_public: e.target.checked })} />
+                        <label className="form-check-label" htmlFor="profilePhotoPublic">Show my profile photo in public portfolio</label>
+                      </div>
+                      <small className="text-muted">Off by default. Resumes and certificates are always private.</small>
+                    </div>
                   </div>
                   <button type="submit" className="btn btn-primary-gradient mt-4" disabled={saving}>{saving ? "Saving..." : "Save Changes"}</button>
                 </form>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import certificateService from "../services/certificateService";
+import { fetchUploadBlobUrl } from "../services/fileService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
 import LoadingSpinner from "../components/common/LoadingSpinner";
@@ -38,6 +39,15 @@ export default function Certificates() {
 
   const openCreate = () => { setForm({ cert_name: "", organization: "", issue_date: "", expiry_date: "" }); setFile(null); setEditItem(null); setShowModal(true); };
   const openEdit = (item) => { setForm({ cert_name: item.cert_name, organization: item.organization, issue_date: item.issue_date?.substring(0, 10) || "", expiry_date: item.expiry_date?.substring(0, 10) || "" }); setEditItem(item); setShowModal(true); };
+
+  const handleView = async (path) => {
+    try {
+      const url = await fetchUploadBlobUrl(path);
+      if (!url) return;
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch { showToast("Failed to open certificate", "error"); }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -97,7 +107,7 @@ export default function Certificates() {
                   </div>
                   <div className="d-flex gap-2">
                     {item.file_path && (
-                      <a href={`/${item.file_path}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-primary">View</a>
+                      <button className="btn btn-sm btn-outline-primary" onClick={() => handleView(item.file_path)}>View</button>
                     )}
                     <button className="btn btn-sm btn-outline-warning" onClick={() => openEdit(item)}>Edit</button>
                     <button className="btn btn-sm btn-outline-danger ms-auto" onClick={() => { setDeleteId(item.id); setShowDelete(true); }}>Delete</button>

@@ -16,17 +16,25 @@ export default function DashboardLayout() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadNotifs, setUnreadNotifs] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const dropdownRef = useRef(null);
   const notifRef = useRef(null);
   const seenNotifIdsRef = useRef(new Set());
   const initializedNotifsRef = useRef(false);
 
   const loadUnreadNotifications = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setUnreadNotifs([]);
+      setUnreadCount(0);
+      return;
+    }
     try {
-      const res = await dashboardService.getNotifications({ unread: true });
-      if (res.data?.success) {
-        const list = (res.data.data || []).filter((n) => !n.is_read);
+      const [res, countRes] = await Promise.allSettled([
+        dashboardService.getNotifications({ unread: true }),
+        dashboardService.getNotificationCount(),
+      ]);
+      if (res.status === "fulfilled" && res.value.data?.success) {
+        const list = (res.value.data.data || []).filter((n) => !n.is_read);
         if (initializedNotifsRef.current) {
           list.forEach((n) => {
             if (!seenNotifIdsRef.current.has(n.id)) {
@@ -38,6 +46,9 @@ export default function DashboardLayout() {
         }
         seenNotifIdsRef.current = new Set(list.map((n) => n.id));
         setUnreadNotifs(list);
+      }
+      if (countRes.status === "fulfilled" && countRes.value.data?.success) {
+        setUnreadCount(Number(countRes.value.data.data?.count) || 0);
       }
     } catch {
       // Ignore background poll errors silently
@@ -119,8 +130,8 @@ export default function DashboardLayout() {
     navItems.push({ path: "/admin", label: "Admin Panel", icon: "\u2699" });
   }
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate("/login");
   };
 
@@ -188,9 +199,9 @@ export default function DashboardLayout() {
                 title="Notifications"
               >
                 {"\uD83D\uDD14"}
-                {unreadNotifs.length > 0 && (
+                {unreadCount > 0 && (
                   <span className="notification-bell-badge">
-                    {unreadNotifs.length > 9 ? "9+" : unreadNotifs.length}
+                    {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 )}
               </button>

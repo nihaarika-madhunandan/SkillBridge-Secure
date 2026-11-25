@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { query, getOne } from '../config/db.js';
-import { generateToken } from '../middleware/auth.js';
+import { generateToken, revokeToken } from '../middleware/auth.js';
+import { clearAccessCookie, setAccessCookie } from '../config/cookies.js';
+import { getCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
 
 export const register = async (req, res) => {
   try {
@@ -23,8 +25,6 @@ export const register = async (req, res) => {
       [full_name, email, password_hash, phone || null, college || null, department || null, year || null, skills || null, github || null, linkedin || null]
     );
 
-    const token = generateToken(result.insertId);
-
     await query(
       'INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)',
       [result.insertId, 'Welcome!', 'Welcome to SkillBridge Secure! Complete your profile to get started.']
@@ -35,9 +35,9 @@ export const register = async (req, res) => {
       [result.insertId]
     );
 
-    res.status(201).json({ success: true, data: { user, token } });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(201).json({ success: true, data: { user } });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -60,31 +60,39 @@ export const login = async (req, res) => {
     }
 
     const token = generateToken(user.id);
+    setAccessCookie(res, token);
+    const csrfToken = rotateCsrfToken(req, res);
 
     const { password_hash: _, ...userData } = user;
 
-    res.json({ success: true, data: { user: userData, token } });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.json({ success: true, data: { user: userData }, csrfToken });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
 export const logout = async (req, res) => {
-  res.json({ success: true, message: 'Logged out successfully' });
+  try {
+    await revokeToken(req.tokenPayload);
+    clearAccessCookie(res);
+    res.json({ success: true, message: 'Logged out successfully' });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
 };
 
 export const getMe = async (req, res) => {
   try {
     const user = await getOne(
-      'SELECT id, full_name, email, role, phone, college, department, year, skills, github, linkedin, resume_path, profile_photo, is_verified, created_at FROM users WHERE id = ?',
+      'SELECT id, full_name, email, role, phone, college, department, year, skills, github, linkedin, resume_path, profile_photo, profile_photo_public, is_verified, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
     if (!user) {
       return res.status(404).json({ success: false, error: 'User not found' });
     }
-    res.json({ success: true, data: user });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.json({ success: true, data: user, csrfToken: getCsrfToken(req) || undefined });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -102,9 +110,11 @@ export const changePassword = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await query('UPDATE users SET password_hash = ? WHERE id = ?', [hashedPassword, req.user.id]);
+    await revokeToken(req.tokenPayload);
+    clearAccessCookie(res);
 
-    res.json({ success: true, message: 'Password changed successfully' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.json({ success: true, message: 'Password changed successfully', sessionInvalidated: true });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

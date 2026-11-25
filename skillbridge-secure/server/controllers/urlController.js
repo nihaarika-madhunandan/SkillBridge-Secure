@@ -78,7 +78,7 @@ export const analyze = async (req, res) => {
     }
 
     res.json({ success: true, data: result });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

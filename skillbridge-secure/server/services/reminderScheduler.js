@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 
 const CATEGORY_LABELS = {
   assignment: 'Assignment',
@@ -52,29 +52,33 @@ export const processDueReminders = async (userId = null) => {
     const [dueReminders] = await query(sql, params);
 
     for (const r of dueReminders) {
-      const [claimResult] = await query(
-        `UPDATE reminders
-         SET notification_sent = TRUE, notified_at = UTC_TIMESTAMP()
-         WHERE id = ? AND notification_sent = FALSE AND status = 'pending'`,
-        [r.id]
-      );
+      const claimed = await withTransaction(async (connection) => {
+        const [claimResult] = await connection.query(
+          `UPDATE reminders
+           SET notification_sent = TRUE, notified_at = UTC_TIMESTAMP()
+           WHERE id = ? AND notification_sent = FALSE AND status = 'pending'`,
+          [r.id]
+        );
 
-      if (claimResult.affectedRows !== 1) continue;
+        if (claimResult.affectedRows !== 1) return false;
 
-      const catLabel = CATEGORY_LABELS[r.category] || 'Reminder';
-      const priorityTag = String(r.priority || 'medium').toUpperCase();
-      const dueStr = `${formatDateShort(r.due_date)} ${formatTimeShort(r.due_time)}`.trim();
-      const descPart = r.description ? ` — ${r.description.slice(0, 140)}` : '';
+        const catLabel = CATEGORY_LABELS[r.category] || 'Reminder';
+        const priorityTag = String(r.priority || 'medium').toUpperCase();
+        const dueStr = `${formatDateShort(r.due_date)} ${formatTimeShort(r.due_time)}`.trim();
+        const descPart = r.description ? ` — ${r.description.slice(0, 140)}` : '';
 
-      const title = `[${priorityTag}] ${catLabel}: ${r.title}`;
-      const message = `Due ${dueStr}${descPart}`;
+        const title = `[${priorityTag}] ${catLabel}: ${r.title}`;
+        const message = `Due ${dueStr}${descPart}`;
 
-      await query(
-        'INSERT INTO notifications (user_id, title, message, link) VALUES (?, ?, ?, ?)',
-        [r.user_id, title.slice(0, 200), message, '/reminders']
-      );
+        await connection.query(
+          'INSERT INTO notifications (user_id, title, message, link) VALUES (?, ?, ?, ?)',
+          [r.user_id, title.slice(0, 200), message, '/reminders']
+        );
 
-      dispatched += 1;
+        return true;
+      });
+
+      if (claimed) dispatched += 1;
     }
   } catch (err) {
     console.error('Reminder scheduler error:', err.message);

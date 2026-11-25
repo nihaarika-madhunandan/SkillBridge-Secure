@@ -1,54 +1,10 @@
 import { query, getOne } from '../config/db.js';
 import { processDueReminders } from '../services/reminderScheduler.js';
+import { normalizeDate, normalizeTime, toMysqlUtc, computeDueAndRemindUtc } from '../utils/timezone.js';
 
 const VALID_CATEGORIES = ['assignment', 'exam', 'project_deadline', 'interview', 'personal'];
 const VALID_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const VALID_STATUSES = ['pending', 'completed', 'dismissed'];
-
-const normalizeDate = (d) => {
-  if (!d || typeof d !== 'string') return null;
-  const trimmed = d.trim().slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
-};
-
-const normalizeTime = (t) => {
-  if (!t || typeof t !== 'string') return null;
-  const match = t.trim().match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (!match) return null;
-  const hh = parseInt(match[1], 10);
-  const mm = parseInt(match[2], 10);
-  const ss = match[3] ? parseInt(match[3], 10) : 0;
-  if (hh > 23 || mm > 59 || ss > 59) return null;
-  return `${match[1]}:${match[2]}:${String(ss).padStart(2, '0')}`;
-};
-
-const toMysqlUtc = (dateObj) => {
-  return dateObj.toISOString().slice(0, 19).replace('T', ' ');
-};
-
-const computeDueAndRemindUtc = ({ due_date, due_time, due_at_utc, remind_before_minutes }) => {
-  let dueDateObj = null;
-  if (due_at_utc) {
-    const parsed = new Date(due_at_utc);
-    if (!Number.isNaN(parsed.getTime())) {
-      dueDateObj = parsed;
-    }
-  }
-  if (!dueDateObj) {
-    const parsed = new Date(`${due_date}T${due_time}Z`);
-    if (Number.isNaN(parsed.getTime())) return null;
-    dueDateObj = parsed;
-  }
-
-  const leadMinutes = Math.max(0, parseInt(remind_before_minutes, 10) || 0);
-  const remindDateObj = new Date(dueDateObj.getTime() - leadMinutes * 60 * 1000);
-
-  return {
-    dueAtMysql: toMysqlUtc(dueDateObj),
-    remindAtMysql: toMysqlUtc(remindDateObj),
-    leadMinutes,
-  };
-};
 
 export const getAll = async (req, res) => {
   try {
@@ -79,8 +35,39 @@ export const getAll = async (req, res) => {
 
     const [reminders] = await query(sql, params);
     res.json({ success: true, data: reminders });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+};
+
+export const getStats = async (req, res) => {
+  try {
+    const row = await getOne(
+      `SELECT
+         COUNT(*) AS total,
+         COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending,
+         COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed,
+         COALESCE(SUM(CASE WHEN status = 'dismissed' THEN 1 ELSE 0 END), 0) AS dismissed,
+         COALESCE(SUM(CASE WHEN status = 'pending' AND due_at < UTC_TIMESTAMP() THEN 1 ELSE 0 END), 0) AS overdue,
+         COALESCE(SUM(CASE WHEN status = 'pending' AND priority IN ('high', 'urgent') THEN 1 ELSE 0 END), 0) AS high_urgent
+       FROM reminders
+       WHERE user_id = ?`,
+      [req.user.id]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        total: Number(row?.total) || 0,
+        pending: Number(row?.pending) || 0,
+        completed: Number(row?.completed) || 0,
+        dismissed: Number(row?.dismissed) || 0,
+        overdue: Number(row?.overdue) || 0,
+        high_urgent: Number(row?.high_urgent) || 0,
+      },
+    });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -97,8 +84,8 @@ export const getUpcoming = async (req, res) => {
       [req.user.id, limit]
     );
     res.json({ success: true, data: reminders });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -110,8 +97,8 @@ export const getById = async (req, res) => {
     );
     if (!reminder) return res.status(404).json({ success: false, error: 'Reminder not found' });
     res.json({ success: true, data: reminder });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -181,8 +168,8 @@ export const create = async (req, res) => {
 
     const reminder = await getOne('SELECT * FROM reminders WHERE id = ?', [result.insertId]);
     res.status(201).json({ success: true, data: reminder });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -317,8 +304,8 @@ export const update = async (req, res) => {
 
     const updated = await getOne('SELECT * FROM reminders WHERE id = ?', [req.params.id]);
     res.json({ success: true, data: updated });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -332,7 +319,7 @@ export const remove = async (req, res) => {
 
     await query('DELETE FROM reminders WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     res.json({ success: true, message: 'Reminder deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

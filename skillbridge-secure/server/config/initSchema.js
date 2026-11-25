@@ -4,6 +4,14 @@ import { query } from './db.js';
  * Ensures Phase 2 timetable and reminder tables exist for existing databases.
  */
 export const ensureSchema = async () => {
+  const [photoVisibilityColumn] = await query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'profile_photo_public'`
+  );
+  if (!photoVisibilityColumn) {
+    await query('ALTER TABLE users ADD COLUMN profile_photo_public TINYINT(1) NOT NULL DEFAULT 0 AFTER profile_photo');
+  }
+
   await query(`
     CREATE TABLE IF NOT EXISTS timetable_entries (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -48,6 +56,32 @@ export const ensureSchema = async () => {
       INDEX idx_reminders_user (user_id),
       INDEX idx_reminders_due (user_id, status, due_at),
       INDEX idx_reminders_dispatch (status, notification_sent, remind_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      jti VARCHAR(36) NOT NULL UNIQUE,
+      user_id INT NOT NULL,
+      expires_at DATETIME NOT NULL,
+      revoked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      INDEX idx_expires_at (expires_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS rate_limit_hits (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      key_hash CHAR(64) NOT NULL,
+      scope VARCHAR(32) NOT NULL,
+      hits INT NOT NULL DEFAULT 1,
+      reset_at DATETIME NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uniq_rate_limit_key (key_hash, scope),
+      INDEX idx_rate_limit_reset (reset_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 };

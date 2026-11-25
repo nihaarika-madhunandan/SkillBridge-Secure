@@ -7,20 +7,9 @@ import reminderService from "../services/reminderService";
 import StatCard from "../components/common/StatCard";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import { formatDate, formatRelativeTime } from "../utils/formatters";
+import { parseDueTimestamp } from "../utils/timezone.js";
 import { REMINDER_CATEGORIES, STATUS_COLORS } from "../utils/constants";
 import { getSweetMessage } from "../utils/sweetMessages";
-
-const parseDueTimestamp = (item) => {
-  if (item.due_at) {
-    const raw = String(item.due_at);
-    const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + "Z";
-    const parsed = new Date(iso);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
-  const dateStr = String(item.due_date || "").slice(0, 10);
-  const timeStr = String(item.due_time || "00:00").slice(0, 5);
-  return new Date(`${dateStr}T${timeStr}:00`);
-};
 
 export default function Dashboard() {
   const { user, isNewUser } = useAuth();
@@ -101,6 +90,7 @@ export default function Dashboard() {
     try {
       await reminderService.update(id, { status: "completed" });
       setUpcomingDeadlines((prev) => prev.filter((d) => d.id !== id));
+      window.dispatchEvent(new Event("sb:notifications-refresh"));
       const shown = showSweetToast("productivity", {
         triggerKey: "goal-complete",
         cooldownMs: 15000,

@@ -24,8 +24,8 @@ export const getAll = async (req, res) => {
 
     const [data] = await query(sql, params);
     res.json({ success: true, data, total: countResult?.total || 0 });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -34,8 +34,8 @@ export const getById = async (req, res) => {
     const item = await getOne('SELECT * FROM cyberlabs WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     if (!item) return res.status(404).json({ success: false, error: 'Not found' });
     res.json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -52,8 +52,8 @@ export const create = async (req, res) => {
       [req.user.id, 'created', 'cyberlab', result.insertId]);
     const item = await getOne('SELECT * FROM cyberlabs WHERE id = ?', [result.insertId]);
     res.status(201).json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -71,8 +71,8 @@ export const update = async (req, res) => {
     );
     const item = await getOne('SELECT * FROM cyberlabs WHERE id = ?', [req.params.id]);
     res.json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -82,8 +82,8 @@ export const remove = async (req, res) => {
     if (!existing) return res.status(404).json({ success: false, error: 'Not found' });
     await query('DELETE FROM cyberlabs WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     res.json({ success: true, message: 'Deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -96,8 +96,8 @@ export const getStats = async (req, res) => {
     const avgScore = await getOne('SELECT AVG(score) as avg_score FROM cyberlabs WHERE user_id = ?', [req.user.id]);
     const stats = { total: total?.total || 0, completed: completed?.count || 0, avgScore: Math.round(avgScore?.avg_score || 0), byPlatform, byDifficulty };
     res.json({ success: true, data: stats });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -111,7 +111,7 @@ export const getLeaderboard = async (req, res) => {
        GROUP BY u.id ORDER BY completed_labs DESC, total_score DESC LIMIT 20`
     );
     res.json({ success: true, data: leaderboard });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

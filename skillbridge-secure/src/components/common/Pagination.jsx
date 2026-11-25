@@ -1,17 +1,24 @@
 export default function Pagination({ currentPage, totalPages, onPageChange }) {
-  if (totalPages <= 1) return null;
+  const safeTotalPages = Math.max(1, parseInt(totalPages, 10) || 1);
+  const safeCurrentPage = Math.min(Math.max(parseInt(currentPage, 10) || 1, 1), safeTotalPages);
+
+  if (safeTotalPages <= 1) return null;
 
   const pages = [];
-  const start = Math.max(1, currentPage - 2);
-  const end = Math.min(totalPages, currentPage + 2);
+  const start = Math.max(1, safeCurrentPage - 2);
+  const end = Math.min(safeTotalPages, safeCurrentPage + 2);
 
   for (let i = start; i <= end; i++) pages.push(i);
 
   return (
     <nav className="d-flex justify-content-center mt-4">
       <ul className="pagination">
-        <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
-          <button className="page-link" onClick={() => onPageChange(currentPage - 1)}>
+        <li className={`page-item ${safeCurrentPage === 1 ? "disabled" : ""}`}>
+          <button
+            className="page-link"
+            disabled={safeCurrentPage === 1}
+            onClick={() => { if (safeCurrentPage > 1) onPageChange(safeCurrentPage - 1); }}
+          >
             {"\u00AB"}
           </button>
         </li>
@@ -24,20 +31,24 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
           </>
         )}
         {pages.map((p) => (
-          <li key={p} className={`page-item ${p === currentPage ? "active" : ""}`}>
+          <li key={p} className={`page-item ${p === safeCurrentPage ? "active" : ""}`}>
             <button className="page-link" onClick={() => onPageChange(p)}>{p}</button>
           </li>
         ))}
-        {end < totalPages && (
+        {end < safeTotalPages && (
           <>
-            {end < totalPages - 1 && <li className="page-item disabled"><span className="page-link">...</span></li>}
+            {end < safeTotalPages - 1 && <li className="page-item disabled"><span className="page-link">...</span></li>}
             <li className="page-item">
-              <button className="page-link" onClick={() => onPageChange(totalPages)}>{totalPages}</button>
+              <button className="page-link" onClick={() => onPageChange(safeTotalPages)}>{safeTotalPages}</button>
             </li>
           </>
         )}
-        <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
-          <button className="page-link" onClick={() => onPageChange(currentPage + 1)}>
+        <li className={`page-item ${safeCurrentPage === safeTotalPages ? "disabled" : ""}`}>
+          <button
+            className="page-link"
+            disabled={safeCurrentPage === safeTotalPages}
+            onClick={() => { if (safeCurrentPage < safeTotalPages) onPageChange(safeCurrentPage + 1); }}
+          >
             {"\u00BB"}
           </button>
         </li>

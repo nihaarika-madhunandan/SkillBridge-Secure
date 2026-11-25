@@ -67,19 +67,16 @@ const errorHandler = (err, req, res, _next) => {
     if (err.name === 'MulterError') {
         return res.status(400).json({
             success: false,
-            error: `File upload error: ${err.message}`
+            error: 'Invalid upload request'
         });
     }
 
     const statusCode = err.statusCode || err.status || 500;
-    const message = process.env.NODE_ENV === 'production'
-        ? 'An internal server error occurred'
-        : err.message;
+    const message = statusCode >= 500 ? 'Internal server error' : err.message;
 
     res.status(statusCode).json({
         success: false,
-        error: message,
-        ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
+        error: message
     });
 };
 

@@ -6,14 +6,13 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import EmptyState from "../components/common/EmptyState";
 import ConfirmModal from "../components/common/ConfirmModal";
 import { formatDate } from "../utils/formatters";
+import { getDefaultDate, parseDueTimestamp } from "../utils/timezone.js";
 import {
   REMINDER_CATEGORIES,
   REMINDER_PRIORITIES,
   REMINDER_LEAD_TIMES,
   STATUS_COLORS,
 } from "../utils/constants";
-
-const getDefaultDate = () => new Date().toISOString().slice(0, 10);
 
 const EMPTY_FORM = {
   title: "",
@@ -25,21 +24,10 @@ const EMPTY_FORM = {
   remind_before_minutes: 0,
 };
 
-const parseDueTimestamp = (item) => {
-  if (item.due_at) {
-    const raw = String(item.due_at);
-    const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + "Z";
-    const parsed = new Date(iso);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
-  const dateStr = String(item.due_date || "").slice(0, 10);
-  const timeStr = String(item.due_time || "00:00").slice(0, 5);
-  return new Date(`${dateStr}T${timeStr}:00`);
-};
-
 export default function Reminders() {
   const { showToast, showSweetToast } = useToast();
   const [items, setItems] = useState([]);
+  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -71,9 +59,19 @@ export default function Reminders() {
     }
   }, [search, statusFilter, categoryFilter, priorityFilter, showToast]);
 
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await reminderService.getStats();
+      if (res.data.success) setStats(res.data.data);
+    } catch {
+      setStats(null);
+    }
+  }, []);
+
   useEffect(() => {
     fetchReminders();
-  }, [fetchReminders]);
+    fetchStats();
+  }, [fetchReminders, fetchStats]);
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM, due_date: getDefaultDate() });
@@ -122,6 +120,7 @@ export default function Reminders() {
       }
       setShowModal(false);
       fetchReminders();
+      fetchStats();
       window.dispatchEvent(new Event("sb:notifications-refresh"));
     } catch (err) {
       showToast(err.response?.data?.error || "Failed to save reminder", "error");
@@ -142,10 +141,13 @@ export default function Reminders() {
           title: "Great Job",
         });
         if (!shown) showToast("Reminder marked as completed", "success");
+      } else if (nextStatus === "dismissed") {
+        showToast("Reminder dismissed", "success");
       } else {
         showToast("Reminder reopened", "success");
       }
       fetchReminders();
+      fetchStats();
       window.dispatchEvent(new Event("sb:notifications-refresh"));
     } catch {
       showToast("Failed to update reminder status", "error");
@@ -157,6 +159,8 @@ export default function Reminders() {
       await reminderService.remove(deleteId);
       showToast("Reminder deleted", "success");
       fetchReminders();
+      fetchStats();
+      window.dispatchEvent(new Event("sb:notifications-refresh"));
     } catch {
       showToast("Failed to delete reminder", "error");
     }
@@ -167,14 +171,15 @@ export default function Reminders() {
     REMINDER_CATEGORIES.find((c) => c.value === val)?.label || val;
 
   const now = new Date();
-  const pendingCount = items.filter((i) => i.status === "pending").length;
-  const urgentHighCount = items.filter(
+  const pendingCount = stats?.pending ?? items.filter((i) => i.status === "pending").length;
+  const urgentHighCount = stats?.high_urgent ?? items.filter(
     (i) => i.status === "pending" && (i.priority === "high" || i.priority === "urgent")
   ).length;
-  const overdueCount = items.filter(
+  const overdueCount = stats?.overdue ?? items.filter(
     (i) => i.status === "pending" && parseDueTimestamp(i) < now
   ).length;
-  const completedCount = items.filter((i) => i.status === "completed").length;
+  const completedCount = stats?.completed ?? items.filter((i) => i.status === "completed").length;
+  const dismissedCount = stats?.dismissed ?? items.filter((i) => i.status === "dismissed").length;
 
   return (
     <div className="fade-in">
@@ -191,8 +196,9 @@ export default function Reminders() {
           { label: "High / Urgent", count: urgentHighCount, color: "danger" },
           { label: "Overdue", count: overdueCount, color: "warning" },
           { label: "Completed", count: completedCount, color: "success" },
+          { label: "Dismissed", count: dismissedCount, color: "secondary" },
         ].map((stat) => (
-          <div key={stat.label} className="col-6 col-md-3">
+          <div key={stat.label} className="col-6 col-md-2">
             <div className="glass-card p-3">
               <div className="small text-muted fw-semibold">{stat.label}</div>
               <div className={`fs-3 fw-bold text-${stat.color}`}>{stat.count}</div>
@@ -297,13 +303,22 @@ export default function Reminders() {
 
                   <div className="d-flex gap-2">
                     {item.status === "pending" ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-success"
-                        onClick={() => handleStatusChange(item, "completed")}
-                      >
-                        Mark Done
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success"
+                          onClick={() => handleStatusChange(item, "completed")}
+                        >
+                          Mark Done
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => handleStatusChange(item, "dismissed")}
+                        >
+                          Dismiss
+                        </button>
+                      </>
                     ) : (
                       <button
                         type="button"

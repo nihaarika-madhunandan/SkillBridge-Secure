@@ -10,8 +10,8 @@ export const getAllUsers = async (req, res) => {
     const countResult = await getOne('SELECT COUNT(*) as total FROM users');
 
     res.json({ success: true, data: users, total: countResult?.total || 0 });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -22,8 +22,8 @@ export const deleteUser = async (req, res) => {
     if (user.role === 'admin') return res.status(403).json({ success: false, error: 'Cannot delete admin users' });
     await query('DELETE FROM users WHERE id = ?', [req.params.id]);
     res.json({ success: true, message: 'User deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -38,8 +38,8 @@ export const getAllCertificates = async (req, res) => {
       [limit, offset]
     );
     res.json({ success: true, data: certs });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -52,8 +52,8 @@ export const approveCertificate = async (req, res) => {
     await query('UPDATE certificates SET status = ?, updated_at = NOW() WHERE id = ?', [status, req.params.id]);
     const cert = await getOne('SELECT * FROM certificates WHERE id = ?', [req.params.id]);
     res.json({ success: true, data: cert });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -77,8 +77,8 @@ export const getAnalytics = async (req, res) => {
         recent_users
       }
     });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -91,7 +91,7 @@ export const getCyberLabReports = async (req, res) => {
        FROM cyberlabs GROUP BY platform ORDER BY total_labs DESC`
     );
     res.json({ success: true, data: reports });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

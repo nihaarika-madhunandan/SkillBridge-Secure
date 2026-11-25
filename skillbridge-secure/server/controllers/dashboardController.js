@@ -18,8 +18,8 @@ export const getStats = async (req, res) => {
       completed_cyberlabs: l?.completed_cyberlabs || 0,
     };
     res.json({ success: true, data: stats });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -30,8 +30,8 @@ export const getRecentActivity = async (req, res) => {
       [req.user.id]
     );
     res.json({ success: true, data: activities });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -44,8 +44,21 @@ export const getNotifications = async (req, res) => {
       : 'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20';
     const [notifications] = await query(sql, [req.user.id]);
     res.json({ success: true, data: notifications });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+};
+
+export const getNotificationCount = async (req, res) => {
+  try {
+    await processDueReminders(req.user.id);
+    const row = await getOne(
+      'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND is_read = FALSE',
+      [req.user.id]
+    );
+    res.json({ success: true, data: { count: Number(row?.count) || 0 } });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -53,8 +66,8 @@ export const markRead = async (req, res) => {
   try {
     await query('UPDATE notifications SET is_read = TRUE WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     res.json({ success: true, message: 'Notification marked as read' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -62,8 +75,8 @@ export const markAllRead = async (req, res) => {
   try {
     await query('UPDATE notifications SET is_read = TRUE WHERE user_id = ? AND is_read = FALSE', [req.user.id]);
     res.json({ success: true, message: 'All notifications marked as read' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -78,7 +91,7 @@ export const getProgressData = async (req, res) => {
       [req.user.id]
     );
     res.json({ success: true, data: { projects, internships } });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

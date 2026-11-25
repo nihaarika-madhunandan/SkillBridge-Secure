@@ -55,5 +55,24 @@ const getOne = async (sql, params = []) => {
     return rows[0] || null;
 };
 
-export { pool, testConnection, query, getOne };
+const withTransaction = async (callback) => {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        const result = await callback(connection);
+        await connection.commit();
+        return result;
+    } catch (err) {
+        try {
+            await connection.rollback();
+        } catch (rollbackError) {
+            console.error('Transaction rollback failed:', rollbackError.message);
+        }
+        throw err;
+    } finally {
+        connection.release();
+    }
+};
+
+export { pool, testConnection, query, getOne, withTransaction };
 export default pool;

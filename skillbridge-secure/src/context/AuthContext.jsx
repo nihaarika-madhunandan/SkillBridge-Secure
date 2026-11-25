@@ -1,54 +1,65 @@
 import { createContext, useState, useEffect, useCallback } from "react";
-import api from "../services/api";
+import api, { clearCsrfToken, ensureCsrfToken, setCsrfToken } from "../services/api";
+import authService from "../services/authService";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("token"));
   const [loading, setLoading] = useState(true);
   const [isNewUser, setIsNewUser] = useState(
     () => sessionStorage.getItem("sb_is_new_user_session") === "1"
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout();
+    } catch {}
+
     setUser((current) => {
       if (current?.id) {
         localStorage.setItem(`sb_returning_user_${current.id}`, "1");
       }
       return null;
     });
-    localStorage.removeItem("token");
     sessionStorage.removeItem("sb_is_new_user_session");
-    delete api.defaults.headers.common["Authorization"];
-    setToken(null);
+    clearCsrfToken();
     setIsNewUser(false);
   }, []);
 
   const fetchUser = useCallback(async () => {
     try {
-      const res = await api.get("/auth/me");
+      const res = await api.get("/auth/me", { skipAuthRedirect: true });
       if (res.data.success) {
         const fetchedUser = res.data.data;
         setUser(fetchedUser);
+        if (res.data.csrfToken) setCsrfToken(res.data.csrfToken);
         const sessionFlag = sessionStorage.getItem("sb_is_new_user_session") === "1";
         setIsNewUser(sessionFlag);
+      } else {
+        setUser(null);
       }
     } catch {
-      logout();
+      setUser(null);
     } finally {
       setLoading(false);
     }
-  }, [logout]);
+  }, []);
 
   useEffect(() => {
-    if (token) {
-      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      fetchUser();
-    } else {
-      setLoading(false);
-    }
-  }, [token, fetchUser]);
+    ensureCsrfToken().catch(() => {});
+    fetchUser();
+  }, [fetchUser]);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+      clearCsrfToken();
+      setIsNewUser(false);
+    };
+    window.addEventListener("sb:auth-expired", handleExpired);
+    return () => window.removeEventListener("sb:auth-expired", handleExpired);
+  }, []);
 
   const login = async (email, password) => {
     const res = await api.post("/auth/login", { email, password });
@@ -77,9 +88,7 @@ export function AuthProvider({ children }) {
         setIsNewUser(false);
       }
 
-      localStorage.setItem("token", res.data.data.token);
-      api.defaults.headers.common["Authorization"] = `Bearer ${res.data.data.token}`;
-      setToken(res.data.data.token);
+      if (res.data.csrfToken) setCsrfToken(res.data.csrfToken);
       setUser(loggedInUser);
       return res.data;
     }
@@ -95,13 +104,13 @@ export function AuthProvider({ children }) {
   };
 
   const isAdmin = user?.role === "admin";
-  const isAuthenticated = !!token && !!user;
+  const isAuthenticated = !!user;
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        token,
+        token: null,
         loading,
         isNewUser,
         login,

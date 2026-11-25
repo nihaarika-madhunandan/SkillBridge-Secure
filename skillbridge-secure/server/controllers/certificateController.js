@@ -1,4 +1,13 @@
+import { extname } from 'path';
 import { query, getOne } from '../config/db.js';
+import { getUploadPath } from '../middleware/upload.js';
+
+const getFileType = (file) => {
+  if (!file) return null;
+  const fromName = extname(file.originalname || '').replace('.', '').toLowerCase();
+  const fromMime = String(file.mimetype || '').split('/').pop().split(';')[0].replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return (fromName || fromMime || 'file').slice(0, 10);
+};
 
 export const getAll = async (req, res) => {
   try {
@@ -22,8 +31,8 @@ export const getAll = async (req, res) => {
 
     const [data] = await query(sql, params);
     res.json({ success: true, data, total: countResult?.total || 0 });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -32,8 +41,8 @@ export const getById = async (req, res) => {
     const item = await getOne('SELECT * FROM certificates WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     if (!item) return res.status(404).json({ success: false, error: 'Not found' });
     res.json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -42,8 +51,8 @@ export const create = async (req, res) => {
     const { cert_name, organization, issue_date, expiry_date } = req.body;
     if (!cert_name) return res.status(400).json({ success: false, error: 'Certificate name is required' });
 
-    const file_path = req.file ? req.file.path.replace(/\\/g, '/') : null;
-    const file_type = req.file ? req.file.mimetype : null;
+    const file_path = getUploadPath(req.file);
+    const file_type = getFileType(req.file);
 
     const [result] = await query(
       'INSERT INTO certificates (user_id, cert_name, organization, issue_date, expiry_date, file_path, file_type, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -51,8 +60,8 @@ export const create = async (req, res) => {
     );
     const item = await getOne('SELECT * FROM certificates WHERE id = ?', [result.insertId]);
     res.status(201).json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -62,16 +71,19 @@ export const update = async (req, res) => {
     if (!existing) return res.status(404).json({ success: false, error: 'Not found' });
 
     const { cert_name, organization, issue_date, expiry_date, status } = req.body;
+    const file_path = getUploadPath(req.file);
+    const file_type = getFileType(req.file);
     await query(
       `UPDATE certificates SET cert_name=COALESCE(?,cert_name), organization=COALESCE(?,organization),
        issue_date=COALESCE(?,issue_date), expiry_date=COALESCE(?,expiry_date),
-       status=COALESCE(?,status), updated_at=NOW() WHERE id=? AND user_id=?`,
-      [cert_name, organization, issue_date, expiry_date, status, req.params.id, req.user.id]
+       status=COALESCE(?,status), file_path=COALESCE(?,file_path), file_type=COALESCE(?,file_type),
+       updated_at=NOW() WHERE id=? AND user_id=?`,
+      [cert_name, organization, issue_date, expiry_date, status, file_path, file_type, req.params.id, req.user.id]
     );
     const item = await getOne('SELECT * FROM certificates WHERE id = ?', [req.params.id]);
     res.json({ success: true, data: item });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -81,8 +93,8 @@ export const remove = async (req, res) => {
     if (!existing) return res.status(404).json({ success: false, error: 'Not found' });
     await query('DELETE FROM certificates WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     res.json({ success: true, message: 'Deleted' });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
@@ -93,7 +105,7 @@ export const getStats = async (req, res) => {
     const stats = { total: total?.total || 0, byStatus: {} };
     byStatus.forEach((r) => { stats.byStatus[r.status] = r.count; });
     res.json({ success: true, data: stats });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };

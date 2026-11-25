@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import projectService from "../services/projectService";
+import { getUploadUrl } from "../services/fileService";
 import useToast from "../hooks/useToast";
 import PageHeader from "../components/common/PageHeader";
 import LoadingSpinner from "../components/common/LoadingSpinner";
@@ -23,6 +24,7 @@ export default function Projects() {
   const [total, setTotal] = useState(0);
   const [form, setForm] = useState({ title: "", description: "", technologies: "", github_link: "", live_demo: "", status: "planned" });
   const [submitting, setSubmitting] = useState(false);
+  const [screenshot, setScreenshot] = useState(null);
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -38,16 +40,21 @@ export default function Projects() {
 
   useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
-  const openCreate = () => { setForm({ title: "", description: "", technologies: "", github_link: "", live_demo: "", status: "planned" }); setEditItem(null); setShowModal(true); };
-  const openEdit = (p) => { setForm({ title: p.title, description: p.description, technologies: p.technologies || "", github_link: p.github_link || "", live_demo: p.live_demo || "", status: p.status }); setEditItem(p); setShowModal(true); };
+  const openCreate = () => { setForm({ title: "", description: "", technologies: "", github_link: "", live_demo: "", status: "planned" }); setScreenshot(null); setEditItem(null); setShowModal(true); };
+  const openEdit = (p) => { setForm({ title: p.title, description: p.description, technologies: p.technologies || "", github_link: p.github_link || "", live_demo: p.live_demo || "", status: p.status }); setScreenshot(null); setEditItem(p); setShowModal(true); };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim()) return showToast("Title is required", "error");
     setSubmitting(true);
+    const payload = screenshot ? new FormData() : form;
+    if (screenshot) {
+      Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+      payload.append("screenshot", screenshot);
+    }
     try {
       if (editItem) {
-        await projectService.update(editItem.id, form);
+        await projectService.update(editItem.id, payload);
         if (editItem.status !== "completed" && form.status === "completed") {
           const shown = showSweetToast("motivational", {
             triggerKey: "project-milestone",
@@ -60,7 +67,7 @@ export default function Projects() {
           showToast("Project updated", "success");
         }
       } else {
-        await projectService.create(form);
+        await projectService.create(payload);
         const shown = showSweetToast("motivational", {
           triggerKey: "project-create",
           cooldownMs: 45000,
@@ -70,6 +77,7 @@ export default function Projects() {
         if (!shown) showToast("Project created", "success");
       }
       setShowModal(false);
+      setScreenshot(null);
       fetchProjects();
     } catch (err) {
       showToast(err.response?.data?.error || "Operation failed", "error");
@@ -117,6 +125,7 @@ export default function Projects() {
                   <div className="d-flex gap-2 mt-auto">
                     {p.github_link && <a href={p.github_link} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-dark">GitHub</a>}
                     {p.live_demo && <a href={p.live_demo} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-primary">Demo</a>}
+                    {p.screenshot && <a href={getUploadUrl(p.screenshot)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary">Screenshot</a>}
                     <button className="btn btn-sm btn-outline-warning ms-auto" onClick={() => openEdit(p)}>Edit</button>
                     <button className="btn btn-sm btn-outline-danger" onClick={() => { setDeleteId(p.id); setShowDelete(true); }}>Delete</button>
                   </div>
@@ -160,6 +169,11 @@ export default function Projects() {
                       <label className="form-label">Live Demo</label>
                       <input className="form-control" value={form.live_demo} onChange={(e) => setForm({ ...form, live_demo: e.target.value })} />
                     </div>
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label">Screenshot</label>
+                    <input type="file" className="form-control" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => setScreenshot(e.target.files[0] || null)} />
+                    <small className="text-muted">JPG, PNG or WEBP up to 3MB</small>
                   </div>
                   <div className="mb-3">
                     <label className="form-label">Status</label>
