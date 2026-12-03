@@ -1,20 +1,29 @@
-import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT) || 587,
-    secure: parseInt(process.env.SMTP_PORT) === 465,
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-    },
-    tls: {
-        rejectUnauthorized: process.env.NODE_ENV === 'production'
+const getTransporter = async () => {
+    try {
+        const { default: nodemailer } = await import('nodemailer');
+        return nodemailer.createTransport({
+            host: process.env.SMTP_HOST,
+            port: parseInt(process.env.SMTP_PORT) || 587,
+            secure: parseInt(process.env.SMTP_PORT) === 465,
+            auth: {
+                user: process.env.SMTP_USER,
+                pass: process.env.SMTP_PASS
+            },
+            tls: {
+                rejectUnauthorized: process.env.NODE_ENV === 'production'
+            }
+        });
+    } catch (err) {
+        if (err.code === 'ERR_MODULE_NOT_FOUND') {
+            throw new Error('Email helpers require the optional "nodemailer" dependency. Install it before sending email.');
+        }
+        throw err;
     }
-});
+};
 
 const sendEmail = async ({ to, subject, html, text }) => {
     try {
@@ -26,7 +35,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
             text: text || html.replace(/<[^>]*>/g, '')
         };
 
-        const info = await transporter.sendMail(mailOptions);
+        const info = await (await getTransporter()).sendMail(mailOptions);
         console.log('Email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (err) {
@@ -117,7 +126,7 @@ export const sendNotificationEmail = async (email, title, message, fullName) => 
 
 export const verifyTransporter = async () => {
     try {
-        await transporter.verify();
+        await (await getTransporter()).verify();
         console.log('SMTP server connection verified');
         return true;
     } catch (err) {

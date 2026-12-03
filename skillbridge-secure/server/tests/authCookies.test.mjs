@@ -85,7 +85,7 @@ const loginUser = async (email, password = 'Password123!') => {
 describe('cookie auth and CSRF', () => {
   beforeEach(() => jar.clear());
 
-  test.skip(!BASE, 'requires TEST_API_BASE');
+  test('requires TEST_API_BASE', { skip: !BASE }, () => {});
 
   test('CSRF endpoint and cookie attributes', async () => {
     const { res, data } = await request('/auth/csrf');

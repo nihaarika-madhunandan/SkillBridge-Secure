@@ -102,7 +102,7 @@ const pngBytes = new Uint8Array([
 const pdfBytes = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
 
 describe('private upload access', () => {
-  test.skip(!BASE, 'requires TEST_API_BASE');
+  test('requires TEST_API_BASE', { skip: !BASE }, () => {});
 
   before(async () => {
     if (!BASE) return;
