@@ -18,11 +18,23 @@ export default function Register() {
 
   const validateStep1 = () => {
     const errs = {};
-    if (!form.full_name.trim()) errs.full_name = "Full name is required";
-    if (!form.email) errs.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = "Invalid email";
+    const fullName = form.full_name.trim();
+    const email = form.email.trim();
+    if (!fullName) errs.full_name = "Full name is required";
+    else if (fullName.length < 2 || fullName.length > 100) {
+      errs.full_name = "Full name must be between 2 and 100 characters";
+    } else if (!/^[a-zA-Z\s'-]+$/.test(fullName)) {
+      errs.full_name = "Full name can only contain letters, spaces, apostrophes, and hyphens";
+    }
+    if (!email) errs.email = "Email is required";
+    else if (email.length > 255) errs.email = "Email must be 255 characters or fewer";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "Invalid email";
     if (!form.password) errs.password = "Password is required";
-    else if (form.password.length < 8) errs.password = "At least 8 characters";
+    else if (form.password.length < 8 || form.password.length > 128) {
+      errs.password = "Password must be between 8 and 128 characters";
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(form.password)) {
+      errs.password = "Password must contain an uppercase letter, a lowercase letter, and a number";
+    }
     if (form.password !== form.confirmPassword) errs.confirmPassword = "Passwords do not match";
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -30,7 +42,9 @@ export default function Register() {
 
   const validateStep2 = () => {
     const errs = {};
-    if (form.phone && !/^\+?[\d\s-]{10,15}$/.test(form.phone)) errs.phone = "Invalid phone number";
+    if (form.phone && !/^\+?[\d\s\-()]{7,20}$/.test(form.phone)) errs.phone = "Invalid phone number";
+    if (form.college.trim().length > 200) errs.college = "College name must be 200 characters or fewer";
+    if (form.department.trim().length > 100) errs.department = "Department name must be 100 characters or fewer";
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -72,7 +86,10 @@ export default function Register() {
         showToast(res?.error || "Registration failed", "error");
       }
     } catch (err) {
-      const errorMsg = err.response?.data?.error || err.message || "Registration failed";
+      const details = err.response?.data?.details;
+      const errorMsg = Array.isArray(details) && details.length
+        ? details.join(". ")
+        : err.response?.data?.error || err.message || "Registration failed";
       showToast(errorMsg, "error");
     } finally {
       setLoading(false);
@@ -160,11 +177,13 @@ export default function Register() {
                 </div>
                 <div className="mb-3">
                   <label className="form-label">College / University</label>
-                  <input type="text" name="college" className="form-control" placeholder="Your college" value={form.college} onChange={handleChange} />
+                  <input type="text" name="college" className={`form-control ${errors.college ? "is-invalid" : ""}`} placeholder="Your college" value={form.college} onChange={handleChange} />
+                  {errors.college && <div className="invalid-feedback">{errors.college}</div>}
                 </div>
                 <div className="mb-3">
                   <label className="form-label">Department</label>
-                  <input type="text" name="department" className="form-control" placeholder="Computer Science" value={form.department} onChange={handleChange} />
+                  <input type="text" name="department" className={`form-control ${errors.department ? "is-invalid" : ""}`} placeholder="Computer Science" value={form.department} onChange={handleChange} />
+                  {errors.department && <div className="invalid-feedback">{errors.department}</div>}
                 </div>
                 <div className="mb-3">
                   <label className="form-label">Year</label>

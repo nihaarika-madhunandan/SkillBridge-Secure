@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect, useCallback } from "react";
-import api, { clearCsrfToken, ensureCsrfToken, setCsrfToken } from "../services/api";
+import api, { clearCsrfToken, setCsrfToken } from "../services/api";
 import authService from "../services/authService";
 
 const AuthContext = createContext(null);
@@ -29,11 +29,10 @@ export function AuthProvider({ children }) {
 
   const fetchUser = useCallback(async () => {
     try {
-      const res = await api.get("/auth/me", { skipAuthRedirect: true });
-      if (res.data.success) {
-        const fetchedUser = res.data.data;
-        setUser(fetchedUser);
-        if (res.data.csrfToken) setCsrfToken(res.data.csrfToken);
+      const res = await api.get("/auth/session", { skipAuthRedirect: true });
+      if (res.data.csrfToken) setCsrfToken(res.data.csrfToken);
+      if (res.data.success && res.data.authenticated && res.data.data) {
+        setUser(res.data.data);
         const sessionFlag = sessionStorage.getItem("sb_is_new_user_session") === "1";
         setIsNewUser(sessionFlag);
       } else {
@@ -47,7 +46,6 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    ensureCsrfToken().catch(() => {});
     fetchUser();
   }, [fetchUser]);
 

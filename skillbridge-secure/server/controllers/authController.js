@@ -4,6 +4,9 @@ import { generateToken, revokeToken } from '../middleware/auth.js';
 import { clearAccessCookie, setAccessCookie } from '../config/cookies.js';
 import { getCsrfToken, rotateCsrfToken } from '../middleware/csrf.js';
 
+const SAFE_USER_COLUMNS =
+  'id, full_name, email, role, phone, college, department, year, skills, github, linkedin, resume_path, profile_photo, profile_photo_public, is_verified, created_at';
+
 export const register = async (req, res) => {
   try {
     const { full_name, email, password, phone, college, department, year, skills, github, linkedin } = req.body;
@@ -84,13 +87,38 @@ export const logout = async (req, res) => {
 export const getMe = async (req, res) => {
   try {
     const user = await getOne(
-      'SELECT id, full_name, email, role, phone, college, department, year, skills, github, linkedin, resume_path, profile_photo, profile_photo_public, is_verified, created_at FROM users WHERE id = ?',
+      `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ?`,
       [req.user.id]
     );
     if (!user) {
       return res.status(404).json({ success: false, error: 'User not found' });
     }
     res.json({ success: true, data: user, csrfToken: getCsrfToken(req) || undefined });
+  } catch {
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+};
+
+export const getSession = async (req, res) => {
+  try {
+    const csrfToken = getCsrfToken(req) || undefined;
+    if (!req.user) {
+      if (req.cookies?.sb_access_token) {
+        clearAccessCookie(res);
+      }
+      return res.json({ success: true, authenticated: false, data: null, csrfToken });
+    }
+
+    const user = await getOne(
+      `SELECT ${SAFE_USER_COLUMNS} FROM users WHERE id = ?`,
+      [req.user.id]
+    );
+    if (!user) {
+      clearAccessCookie(res);
+      return res.json({ success: true, authenticated: false, data: null, csrfToken });
+    }
+
+    return res.json({ success: true, authenticated: true, data: user, csrfToken });
   } catch {
     res.status(500).json({ success: false, error: 'Internal server error' });
   }
